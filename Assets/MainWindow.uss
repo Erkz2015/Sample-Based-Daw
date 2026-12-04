@@ -25,3 +25,12 @@
     margin-bottom: 10px;
     margin-left: 10px;
 }
+
+.Button {
+    border-bottom-left-radius: 60px;
+    border-bottom-right-radius: 60px;
+    border-top-right-radius: 60px;
+    border-top-left-radius: 60px;
+    background-color: rgb(84, 84, 84);
+    -unity-background-image-tint-color: rgb(193, 193, 193);
+}
