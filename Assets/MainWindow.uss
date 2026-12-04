@@ -1,0 +1,27 @@
+.Background {
+    background-color: rgb(0, 0, 0);
+    border-bottom-width: 3px;
+    border-bottom-right-radius: 30px;
+    border-left-color: rgb(97, 97, 97);
+    border-right-color: rgb(97, 97, 97);
+    border-top-color: rgb(97, 97, 97);
+    border-bottom-color: rgb(97, 97, 97);
+    border-top-width: 3px;
+    border-bottom-left-radius: 30px;
+    border-right-width: 3px;
+    border-left-width: 3px;
+    border-top-left-radius: 30px;
+    border-top-right-radius: 30px;
+}
+
+.Panel {
+    background-color: rgb(36, 36, 36);
+    border-bottom-left-radius: 85px;
+    border-bottom-right-radius: 85px;
+    border-top-right-radius: 85px;
+    border-top-left-radius: 85px;
+    margin-top: 10px;
+    margin-right: 10px;
+    margin-bottom: 10px;
+    margin-left: 10px;
+}
