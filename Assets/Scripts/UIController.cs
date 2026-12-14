@@ -21,13 +21,11 @@ public class UIController : MonoBehaviour
 
     private PianoRoll pianoRoll;
 
-    // Alle geïmporteerde samples.
+    // Alle geïmporteerde samples
     private readonly List<SampleData> samples = new List<SampleData>();
 
-    // Alle geplaatste noten.
     private readonly List<PlacedNote> notes = new List<PlacedNote>();
 
-    // De momenteel geselecteerde sample.
     private SampleData selectedSample;
 
     private const int Bars = 4;
@@ -97,7 +95,7 @@ public class UIController : MonoBehaviour
         {
             Button sampleButton = new Button();
 
-            sampleButton.AddToClassList("SampleButton");
+            sampleButton.AddToClassList("Button");
 
             sampleButton.clicked += () =>
             {

@@ -24,6 +24,14 @@
     margin-right: 10px;
     margin-bottom: 10px;
     margin-left: 10px;
+    border-top-width: 3px;
+    border-right-width: 3px;
+    border-bottom-width: 3px;
+    border-left-width: 3px;
+    border-left-color: rgb(97, 97, 97);
+    border-right-color: rgb(97, 97, 97);
+    border-top-color: rgb(97, 97, 97);
+    border-bottom-color: rgb(97, 97, 97);
 }
 
 .Button {
@@ -31,8 +39,22 @@
     border-bottom-right-radius: 40px;
     border-top-right-radius: 40px;
     border-top-left-radius: 40px;
-    background-color: rgb(84, 84, 84);
+    background-color: rgb(47, 47, 47);
     -unity-background-image-tint-color: rgb(193, 193, 193);
+    color: rgb(18, 18, 18);
+    font-size: 30px;
+    border-left-color: rgb(97, 97, 97);
+    border-right-color: rgb(97, 97, 97);
+    border-top-color: rgb(97, 97, 97);
+    border-bottom-color: rgb(97, 97, 97);
+    border-bottom-width: 3px;
+    border-left-width: 3px;
+    border-top-width: 3px;
+    border-right-width: 3px;
+    height: 15%;
+    margin-bottom: 1%;
+    margin-top: 1%;
+    width: auto;
 }
 
 .SampleButton {
@@ -58,4 +80,17 @@
     border-top-width: 2px;
     border-right-width: 2px;
     align-self: center;
+}
+
+.Button:hover {
+    background-color: rgb(97, 97, 97);
+    border-left-color: rgb(18, 18, 18);
+    border-right-color: rgb(18, 18, 18);
+    border-top-color: rgb(18, 18, 18);
+    border-bottom-color: rgb(18, 18, 18);
+    color: rgb(47, 47, 47);
+    border-top-width: 5px;
+    border-right-width: 5px;
+    border-bottom-width: 5px;
+    border-left-width: 5px;
 }
