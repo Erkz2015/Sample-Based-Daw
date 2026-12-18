@@ -10,7 +10,9 @@ public class PianoRoll : VisualElement
     private readonly int rowCount;
     private readonly int lowestMidi;
 
-    private List<PlacedNote> notes = new List<PlacedNote>();
+    private string selectedSampleId;
+
+    private IReadOnlyList<PlacedNote> notes = new List<PlacedNote>();
 
     public event Action<int, int> CellClicked;
 
@@ -34,11 +36,17 @@ public class PianoRoll : VisualElement
         RegisterCallback<PointerDownEvent>(OnPointerDown);
     }
 
-    public void SetNotes(List<PlacedNote> currentNotes)
+    public void SetNotes(IReadOnlyList<PlacedNote> currentNotes)
     {
-        notes = currentNotes;
+        notes = currentNotes ?? new List<PlacedNote>();
 
-        // vertellen aan Unity dat het opnieuw getekend moet worden, i know right weird ass function call hahaha
+        MarkDirtyRepaint();
+    }
+
+    public void SetSelectedSample(string sampleId)
+    {
+        selectedSampleId = sampleId;
+
         MarkDirtyRepaint();
     }
 
@@ -54,7 +62,7 @@ public class PianoRoll : VisualElement
         float cellWidth = rect.width / TotalSteps;
         float rowHeight = rect.height / rowCount;
 
-        // ACHTERGROND VAN DE RIJEN
+        // achtergrond tekenen
 
         for (int row = 0; row < rowCount; row++)
         {
@@ -83,35 +91,66 @@ public class PianoRoll : VisualElement
             FillRect(painter, rowRect, rowColor);
         }
 
-        // BESTAANDE NOTEN TEKENEN
+        // bestaande noten tekenen
+        Color inactiveNoteColor = new Color(
+            0.14f, 0.32f, 0.50f
+        );
+
+        Color activeNoteColor = new Color(
+            0.34f, 0.74f, 0.92f
+        );
+
+
+        // inactieve noten tekenen
 
         foreach (PlacedNote note in notes)
         {
-            int row =
-                (rowCount - 1) -
-                (note.MidiPitch - lowestMidi);
-
-            if (row < 0 || row >= rowCount)
+            if (note.SampleId == selectedSampleId)
                 continue;
 
-            if (note.Step < 0 || note.Step >= TotalSteps)
-                continue;
-
-            Rect noteRect = new Rect(
-                rect.xMin + note.Step * cellWidth + 2,
-                rect.yMin + row * rowHeight + 2,
-                Mathf.Max(1, note.LengthSteps * cellWidth - 4),
-                Mathf.Max(1, rowHeight - 4)
-            );
-
-            FillRect(
+            DrawNote(
                 painter,
-                noteRect,
-                new Color(0.25f, 0.75f, 0.60f)
+                note,
+                cellWidth,
+                rowHeight,
+                inactiveNoteColor,
+                false
             );
         }
 
-        // VERTICALE LIJNEN / TIMING
+
+        // actieve noten tekenen
+
+        foreach (PlacedNote note in notes)
+        {
+            if (note.SampleId != selectedSampleId)
+                continue;
+
+            // Controleren of er een andere sample op exact dezelfde positie staat
+            bool hasOtherSample = false;
+
+            foreach (PlacedNote other in notes)
+            {
+                if (other.Step == note.Step &&
+                    other.MidiPitch == note.MidiPitch &&
+                    other.SampleId != selectedSampleId)
+                {
+                    hasOtherSample = true;
+                    break;
+                }
+            }
+
+            DrawNote(
+                painter,
+                note,
+                cellWidth,
+                rowHeight,
+                activeNoteColor,
+                hasOtherSample
+            );
+        }
+
+        // verticaal is timing
 
         for (int step = 0; step <= TotalSteps; step++)
         {
@@ -138,7 +177,7 @@ public class PianoRoll : VisualElement
             );
         }
 
-        // HORIZONTALE LIJNEN / TOONHOOGTES
+        // horizontaal is pitch
 
         for (int row = 0; row <= rowCount; row++)
         {
@@ -153,6 +192,46 @@ public class PianoRoll : VisualElement
                 0.7f
             );
         }
+    }
+
+    private void DrawNote(
+    Painter2D painter,
+    PlacedNote note,
+    float cellWidth,
+    float rowHeight,
+    Color color,
+    bool hasOverlap)
+    {
+        if (note.Step < 0 || note.Step >= TotalSteps)
+            return;
+
+        int row =
+            (rowCount - 1) -
+            (note.MidiPitch - lowestMidi);
+
+        if (row < 0 || row >= rowCount)
+            return;
+
+        int maxLength = TotalSteps - note.Step;
+
+        int length = Mathf.Clamp(
+            note.LengthSteps,
+            1,
+            maxLength
+        );
+
+        Rect noteRect = new Rect(
+            note.Step * cellWidth + 2,
+            row * rowHeight + 2,
+            Mathf.Max(1, length * cellWidth - 4),
+            Mathf.Max(1, rowHeight - 4)
+        );
+
+        FillRect(
+            painter,
+            noteRect,
+            color
+        );
     }
 
     private void OnPointerDown(PointerDownEvent evt)
@@ -178,12 +257,10 @@ public class PianoRoll : VisualElement
         float cellWidth = rect.width / TotalSteps;
         float rowHeight = rect.height / rowCount;
 
-        // Horizontale positie = tijdstip.
         int step = Mathf.FloorToInt(
             (position.x - rect.xMin) / cellWidth
         );
 
-        // Verticale positie = toonhoogte.
         int row = Mathf.FloorToInt(
             (position.y - rect.yMin) / rowHeight
         );

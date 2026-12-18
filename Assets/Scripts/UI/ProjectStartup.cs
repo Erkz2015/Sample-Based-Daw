@@ -25,10 +25,14 @@ public class ProjectStartup : MonoBehaviour
 
     private string selectedParentDirectory;
 
-    // gegevens beschikbaar maken voor ander script
+    //gegevens beschikbaar maken voor ander script
     public ProjectData CurrentProject => projectManager.CurrentProject;
 
     public string CurrentProjectDirectory => projectManager.CurrentProjectDirectory;
+
+    public event Action<ProjectManager> ProjectCreated;
+
+    public ProjectManager Manager => projectManager;
 
 
     private void Start()
@@ -54,21 +58,6 @@ public class ProjectStartup : MonoBehaviour
         projectLocationLabel = root.Q<Label>("ProjectLocationLabel");
         projectStatusLabel = root.Q<Label>("CreateProjectStatusLabel");
 
-        if (startWindow == null ||
-            newWindow == null ||
-            editWindow == null ||
-            newProjectButton == null ||
-            createProjectButton == null ||
-            cancelProjectButton == null ||
-            projectNameField == null)
-        {
-            Debug.LogError(
-                "Required project UI elements are missing!"
-            );
-
-            return;
-        }
-
         editWindow.SetEnabled(false);
 
         newWindow.style.display = DisplayStyle.None;
@@ -80,14 +69,9 @@ public class ProjectStartup : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (newProjectButton != null)
-            newProjectButton.clicked -= OnNewProjectClicked;
-
-        if (createProjectButton != null)
-            createProjectButton.clicked -= CreateProject;
-
-        if (cancelProjectButton != null)
-            cancelProjectButton.clicked -= CancelCreateProject;
+        newProjectButton.clicked -= OnNewProjectClicked;
+        createProjectButton.clicked -= CreateProject;
+        cancelProjectButton.clicked -= CancelCreateProject;
     }
 
     private void OnNewProjectClicked()
@@ -100,8 +84,7 @@ public class ProjectStartup : MonoBehaviour
         );
     }
 
-
-    // Locatie ontvangen van de file browser als je op de new project knop hebt gedrukt
+    //locatie ontvangen van de file browser als je op de new project knop hebt gedrukt
     private void OnParentFolderSelected(string[] paths)
     {
         if (paths == null || paths.Length == 0)
@@ -147,6 +130,8 @@ public class ProjectStartup : MonoBehaviour
         }
 
         Debug.Log( "Project created: " + projectManager.CurrentProjectDirectory);
+
+        ProjectCreated?.Invoke(projectManager);
 
         EnterEditor();
     }

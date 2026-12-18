@@ -2,11 +2,9 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
-
 using UnityEngine;
 using UnityEngine.UIElements;
 using UnityEngine.Networking;
-
 using SFB;
 
 public class UIController : MonoBehaviour
@@ -15,14 +13,17 @@ public class UIController : MonoBehaviour
     [SerializeField] private UIDocument uiDocument;
     [SerializeField] private AudioSource previewAudioSource;
 
+    [SerializeField] private ProjectStartup projectStartup;
+
+    private SampleManager sampleManager;
+
     private ListView sampleList;
     private Label selectedSampleLabel;
     private Label statusLabel;
 
     private PianoRoll pianoRoll;
 
-    // Alle geïmporteerde samples
-    private readonly List<SampleData> samples = new List<SampleData>();
+    private List<SampleData> samples = new List<SampleData>();
 
     private readonly List<PlacedNote> notes = new List<PlacedNote>();
 
@@ -48,14 +49,18 @@ public class UIController : MonoBehaviour
 
         VisualElement keysHost = root.Q<VisualElement>("PianoKeys");
 
-        //om de knop te koppelen
         importButton.clicked += ImportSample;
 
-        // AudioSource aanmaken
+        Button refreshButton = root.Q<Button>("RefreshButton");
+
+        refreshButton.clicked += RefreshSamplesFromFolder;
+
         if (previewAudioSource == null)
         {
             previewAudioSource = gameObject.AddComponent<AudioSource>();
         }
+
+        projectStartup.ProjectCreated += OnProjectCreated;
 
         previewAudioSource.playOnAwake = false;
         previewAudioSource.spatialBlend = 0f;
@@ -64,7 +69,6 @@ public class UIController : MonoBehaviour
 
         SetupSampleList();
 
-        // Pianoroll aanmaken
         pianoRoll = new PianoRoll(
             Bars,
             Rows,
@@ -76,21 +80,84 @@ public class UIController : MonoBehaviour
 
         pianoRoll.CellClicked += OnPianoCellClicked;
 
-        // Piano-toetsen links vullen
-        if (keysHost != null) BuildPianoKeys(keysHost);
+        BuildPianoKeys(keysHost);
+    }
+
+    private void OnDestroy()
+    {
+        projectStartup.ProjectCreated -= OnProjectCreated;
+
+        if (previewAudioSource != null)
+        {
+            previewAudioSource.Stop();
+            previewAudioSource.clip = null;
+        }
+
+        foreach (SampleData sample in samples)
+        {
+            if (sample != null && sample.Clip != null)
+            {
+                Destroy(sample.Clip);
+                sample.Clip = null;
+            }
+        }
+    }
+
+    private void OnProjectCreated(ProjectManager manager)
+    {
+        sampleManager = new SampleManager(manager);
+
+        samples = sampleManager.Samples;
+
+        sampleList.itemsSource = samples;
+
+        RefreshSampleList();
+
+        // checken of er handmatig samples zijn toegevoegd aan het mapje want sommige mensen vinden dat chill om te doen ipv de import knop vinden
+        if (!sampleManager.ScanSamplesFolder(
+            out List<SampleData> addedSamples,
+            out string error))
+        {
+            SetStatus(error);
+            return;
+        }
+
+        foreach (SampleData sample in samples)
+        {
+            StartCoroutine(LoadSampleClip(sample));
+        }
+
+        RefreshSampleList();
+    }
+
+    private IEnumerator LoadSampleClip(SampleData sample)
+    {
+        string error = null;
+
+        yield return sampleManager.LoadSample(
+            sample,
+            message => error = message
+        );
+
+        if (error != null)
+        {
+            Debug.LogError(
+                "Could not load sample: " +
+                sample.Name + " - " + error
+            );
+
+            SetStatus("Could not load sample: " + sample.Name);
+            yield break;
+        }
+
+        RefreshSampleList();
     }
 
     private void SetupSampleList()
     {
-        if (sampleList == null)
-        {
-            Debug.LogError("SampleList ListView not found!");
-            return;
-        }
-
         sampleList.itemsSource = samples;
 
-        // knoppie maken als er iets word toegevoegd
+        // knop maken als er iets word toegevoegd
         sampleList.makeItem = () =>
         {
             Button sampleButton = new Button();
@@ -110,7 +177,7 @@ public class UIController : MonoBehaviour
             return sampleButton;
         };
 
-        // info doorgeven zodat als je op het knoppie klikt de sample daadwerkelijk word geselecteerd
+        // info doorgeven zodat als je op het knopje klikt de sample daadwerkelijk word geselecteerd
         sampleList.bindItem = (element, index) =>
         {
             Button sampleButton = (Button)element;
@@ -130,105 +197,58 @@ public class UIController : MonoBehaviour
         sampleList.RefreshItems();
     }
 
-    //bestand import functionalitijd met behulp van en voorbeelden van de plugin van StandaloneFileBrowser van github
-
+    //bestand import functionalitijd met behulp van, en voorbeelden van de plugin, van StandaloneFileBrowser van github
     private void ImportSample()
     {
-        var filters = new[]
-        {
-            new ExtensionFilter("WAV Audio", "wav")
-        };
+        var filters = new[] {new ExtensionFilter("WAV Audio", "wav")};
 
-        string[] paths =
-            StandaloneFileBrowser.OpenFilePanel(
-                "Import WAV Sample",
-                "",
-                filters,
-                false
-            );
+        string[] paths = StandaloneFileBrowser.OpenFilePanel(
+            "Import WAV Samples",
+            "",
+            filters,
+            true
+        );
 
         if (paths == null || paths.Length == 0)
             return;
 
-        string path = paths[0];
+        bool success = sampleManager.ImportSamples(
+            paths,
+            out List<SampleData> imported,
+            out int skipped,
+            out string error
+        );
 
-        if (!File.Exists(path))
+        if (!success)
         {
-            SetStatus("File doesn't exist");
+            SetStatus(error);
             return;
         }
 
-        StartCoroutine(LoadSample(path));
-    }
-
-    private IEnumerator LoadSample(string path)
-    {
-        SetStatus("Loading...");
-
-        string fileUri;
-
-        try
+        foreach (SampleData sample in imported)
         {
-            fileUri = new Uri(path).AbsoluteUri;
-        }
-        catch (UriFormatException)
-        {
-            SetStatus("Invalid route");
-            yield break;
+            StartCoroutine(LoadSampleClip(sample));
         }
 
-        using (UnityWebRequest request =
-            UnityWebRequestMultimedia.GetAudioClip(
-                fileUri,
-                AudioType.WAV
-            ))
+        RefreshSampleList();
+
+        SetStatus(
+            $"Imported: {imported.Count} | Skipped: {skipped}"
+        );
+
+        if (!string.IsNullOrEmpty(error))
         {
-            yield return request.SendWebRequest();
-
-            if (request.result != UnityWebRequest.Result.Success)
-            {
-                Debug.LogError(request.error);
-                SetStatus("Coudnt load sample");
-                yield break;
-            }
-
-            AudioClip clip =
-                DownloadHandlerAudioClip.GetContent(request);
-
-            if (clip == null)
-            {
-                SetStatus("No valid audio found");
-                yield break;
-            }
-
-            SampleData sample = new SampleData
-            {
-                Id = Guid.NewGuid().ToString("N"),
-                Name = Path.GetFileNameWithoutExtension(path),
-                FilePath = path,
-                Clip = clip,
-                RootMidiNote = 60
-            };
-
-            samples.Add(sample);
-
-            SelectSample(sample);
-
-            SetStatus("Sample imported: " + sample.Name);
+            Debug.LogWarning(error);
         }
     }
-
-    // sample selecteren en de UI bijwerken om de geselecteerde sample weer te geven.
 
     private void SelectSample(SampleData sample)
     {
         selectedSample = sample;
+        selectedSampleLabel.text = "Selected: " + sample.Name;
 
-        if (selectedSampleLabel != null)
-        {
-            selectedSampleLabel.text =
-                "Selected: " + sample.Name;
-        }
+        //zodat de piano roll weet welke sample geselect is, en de visuals van de roll kan updaten
+        pianoRoll.SetSelectedSample(sample.Id);
 
         RefreshSampleList();
     }
@@ -240,13 +260,9 @@ public class UIController : MonoBehaviour
 
     private void PlaySample(SampleData sample, int midiNote)
     {
-        if (sample == null || sample.Clip == null)
-            return;
-
         previewAudioSource.Stop();
 
-        // Verschil tussen de originele toonhoogte
-        // en de toonhoogte van de aangeklikte rij.
+        // verschil toepassen van de pitch vergeleken met de root midi note van de sample
         int semitones = midiNote - sample.RootMidiNote;
 
         float pitchFactor = Mathf.Pow(
@@ -260,27 +276,53 @@ public class UIController : MonoBehaviour
         previewAudioSource.Play();
     }
 
+    private void RefreshSamplesFromFolder()
+    {
+        if (!sampleManager.ScanSamplesFolder(
+            out List<SampleData> addedSamples,
+            out string error))
+        {
+            SetStatus(error);
+            return;
+        }
+
+        foreach (SampleData sample in addedSamples)
+        {
+            StartCoroutine(LoadSampleClip(sample));
+        }
+
+        RefreshSampleList();
+
+        SetStatus(
+            $"Found {addedSamples.Count} new samples."
+        );
+    }
+
     private void OnPianoCellClicked(int step, int midiNote)
     {
         if (selectedSample == null)
         {
-            SetStatus("Bro you dont have a sample");
+            SetStatus("No sample selected.");
             return;
         }
 
-        // controleren of er al een noot op deze plek staat
-        int existingIndex = notes.FindIndex(n => n.Step == step && n.MidiPitch == midiNote);
-
-        // opniew klikken verwijdert de bestaande noot
+        // als de noot exact hetzelde is kan deze worden verwijderd, anders mag de andere noot eroverheen en gebeurd er niks
+        int existingIndex = notes.FindIndex(n =>
+            n.Step == step &&
+            n.MidiPitch == midiNote &&
+            n.SampleId == selectedSample.Id
+        );
         if (existingIndex >= 0)
         {
             notes.RemoveAt(existingIndex);
+
             pianoRoll.SetNotes(notes);
 
-            SetStatus("Deleted note");
+            SetStatus("Deleted note.");
             return;
         }
 
+        //verder gaan met plaatsen van nieuwe noot
         PlacedNote newNote = new PlacedNote
         {
             Step = step,

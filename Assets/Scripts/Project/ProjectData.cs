@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 [Serializable]
 public class ProjectData
@@ -10,4 +11,6 @@ public class ProjectData
     public string songFile;
 
     public string samplesFolder;
+
+    public List<SampleData> samples = new List<SampleData>();
 }

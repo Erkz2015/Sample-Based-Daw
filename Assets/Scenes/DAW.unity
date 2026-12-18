@@ -411,6 +411,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UIController
   uiDocument: {fileID: 2118177359}
   previewAudioSource: {fileID: 0}
+  projectStartup: {fileID: 2118177362}
 --- !u!114 &2118177362
 MonoBehaviour:
   m_ObjectHideFlags: 0
